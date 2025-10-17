@@ -1,0 +1,312 @@
+import React, { useState, useEffect, useRef } from 'react';
+
+// -- Helper Functions for Local Storage --
+const getLocalStorage = (key, defaultValue) => {
+    try {
+        const storedValue = localStorage.getItem(key);
+        return storedValue ? JSON.parse(storedValue) : defaultValue;
+    } catch (error) {
+        console.error("Error reading from localStorage", error);
+        return defaultValue;
+    }
+};
+
+const setLocalStorage = (key, value) => {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+    } catch (error) {
+        console.error("Error writing to localStorage", error);
+    }
+};
+
+// -- Initial Data Setup --
+const initializeData = () => {
+    const users = getLocalStorage('users', []);
+    const guruExists = users.some(user => user.role === 'guru' && user.name === 'Teti Kodariah, S.Psi');
+
+    if (!guruExists) {
+        const initialGurus = [
+            { uid: 'guru_1', role: 'guru', name: 'Teti Kodariah, S.Psi', specialization: 'Spesialis Karir & Akademik', hasCompletedBiodata: true },
+            { uid: 'guru_2', role: 'guru', name: 'Ratna Jamilah, S.Pd', specialization: 'Spesialis Kesejahteraan Mental', hasCompletedBiodata: true },
+            { uid: 'guru_3', role: 'guru', name: 'Nela Eliza, M.Pd', specialization: 'Spesialis Masalah Pribadi', hasCompletedBiodata: true },
+        ];
+        const existingUsers = getLocalStorage('users', []);
+        const newUsers = [...existingUsers];
+        initialGurus.forEach(guru => {
+            if (!newUsers.find(u => u.name === guru.name)) {
+                newUsers.push(guru);
+            }
+        });
+        setLocalStorage('users', newUsers);
+    }
+};
+
+initializeData();
+
+// -- Icon Components (SVG) --
+const Icon = ({ children, color = '#333', size = 24 }) => ( <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</svg> );
+const Home = (props) => <Icon {...props}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></Icon>;
+const Calendar = (props) => <Icon {...props}><rect width="18" height="18" x="3" y="4" rx="2" ry="2" /><line x1="16" x2="16" y1="2" y2="6" /><line x1="8" x2="8" y1="2" y2="6" /><line x1="3" x2="21" y1="10" y2="10" /></Icon>;
+const MessageSquare = (props) => <Icon {...props}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></Icon>;
+const User = (props) => <Icon {...props}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></Icon>;
+const Users = (props) => <Icon {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></Icon>;
+const ArrowLeft = (props) => <Icon {...props}><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></Icon>;
+const Send = (props) => <Icon {...props}><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></Icon>;
+const CheckCircle = (props) => <Icon {...props}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></Icon>;
+
+// -- Komponen Halaman Masuk --
+const EntryScreen = ({ onEnter }) => {
+    const [role, setRole] = useState('siswa');
+    const [name, setName] = useState('');
+    const [password, setPassword] = useState('');
+    const [className, setClassName] = useState('');
+    const [specialization, setSpecialization] = useState('');
+    const [error, setError] = useState('');
+
+    const handleEnter = () => {
+        setError('');
+        if (!name.trim()) { setError('Nama tidak boleh kosong.'); return; }
+        if (role === 'siswa' && !className.trim()) { setError('Kelas tidak boleh kosong.'); return; }
+        if (role === 'guru' && !specialization.trim()) { setError('Spesialisasi tidak boleh kosong.'); return; }
+        if (!password.trim()) { setError('Password tidak boleh kosong.'); return; }
+        
+        onEnter({ role, name, className, specialization });
+    };
+    
+    return (
+        <div className="containerFull">
+            <div className="loginBox">
+                <h1 className="title">SAHABAT SISWA</h1>
+                <p className="subtitle">SMA Negeri 1 Dramaga</p>
+                <div className="role-selector">
+                    <button className={`role-button ${role === 'siswa' ? 'active' : ''}`} onClick={() => setRole('siswa')}>Pengguna (Pelajar)</button>
+                    <button className={`role-button ${role === 'guru' ? 'active' : ''}`} onClick={() => setRole('guru')}>Admin (Guru BK)</button>
+                </div>
+                <label className="inputLabel">Nama Lengkap</label>
+                <input className="input" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Masukkan nama Anda"/>
+                {role === 'siswa' && (
+                    <>
+                        <label className="inputLabel">Kelas</label>
+                        <input className="input" type="text" value={className} onChange={(e) => setClassName(e.target.value)} placeholder="Contoh: XII A"/>
+                    </>
+                )}
+                 {role === 'guru' && (
+                    <>
+                        <label className="inputLabel">Spesialisasi</label>
+                        <input className="input" type="text" value={specialization} onChange={(e) => setSpecialization(e.target.value)} placeholder="Contoh: Spesialis Karir"/>
+                    </>
+                )}
+                <label className="inputLabel">Password</label>
+                <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Buat password untuk sesi ini"/>
+                {error && <p className="errorText">{error}</p>}
+                <button className="buttonPrimary" onClick={handleEnter}>Masuk</button>
+            </div>
+        </div>
+    );
+};
+
+// --- Komponen-komponen Fungsional ---
+
+const SiswaHomeScreen = ({ user, setScreen }) => ( <div className="container"><h1 className="headerTitle">Beranda</h1><div className="scrollable-content"><p className="welcomeText">Selamat datang, <br/><span>{user.name}</span></p><div className="card"><h2 className="cardTitle">Info Terkini</h2><p className="cardContent">Jaga kesehatan mentalmu. Jika butuh teman bicara, kami siap membantu.</p></div><h2 className="sectionTitle">Akses Cepat</h2><div className="quickAccessGrid"><button className="quickAccessCard" onClick={() => setScreen('SiswaAppointments')}><Calendar color="#0288D1" size={32} /><span className="quickAccessText">Buat Janji</span></button><button className="quickAccessCard" onClick={() => setScreen('ChatList')}><MessageSquare color="#0288D1" size={32} /><span className="quickAccessText">Pesan</span></button><button className="quickAccessCard" onClick={() => setScreen('Profile')}><User color="#0288D1" size={32} /><span className="quickAccessText">Profil</span></button></div></div></div> );
+const GuruHomeScreen = ({ user, setScreen }) => ( <div className="container"><h1 className="headerTitle">Dashboard</h1><div className="scrollable-content"><p className="welcomeText">Selamat bertugas,<br/><span>{user.name}</span></p><div className="card"><h2 className="cardTitle">Pemberitahuan</h2><p className="cardContent">Cek jadwal dan pesan baru dari siswa.</p></div><h2 className="sectionTitle">Akses Cepat</h2><div className="quickAccessGrid"><button className="quickAccessCard" onClick={() => setScreen('GuruSchedule')}><Calendar color="#0288D1" size={32} /><span className="quickAccessText">Jadwal</span></button><button className="quickAccessCard" onClick={() => setScreen('ChatList')}><MessageSquare color="#0288D1" size={32} /><span className="quickAccessText">Pesan</span></button><button className="quickAccessCard" onClick={() => setScreen('SiswaList')}><Users color="#0288D1" size={32} /><span className="quickAccessText">Siswa</span></button><button className="quickAccessCard" onClick={() => setScreen('Profile')}><User color="#0288D1" size={32} /><span className="quickAccessText">Profil</span></button></div></div></div> );
+
+const SiswaAppointmentsScreen = ({ setScreen, setSelectedCounselor }) => {
+    const counselors = getLocalStorage('users', []).filter(u => u.role === 'guru');
+    return ( <div className="container"><h1 className="headerTitle">Pilih Guru BK</h1><div className="scrollable-content">{counselors.map(guru => (<div key={guru.uid} className="card list-item"><img src={`https://placehold.co/100x100/E0F7FA/0288D1?text=${guru.name.charAt(0)}`} alt={guru.name} className="profileImageSmall" /><div className="list-item-content"><h2 className="cardTitle">{guru.name}</h2><p className="cardContent">{guru.specialization}</p></div><button className="buttonSecondary" onClick={() => { setSelectedCounselor(guru); setScreen('AppointmentDetail'); }}>Pilih</button></div>))}</div></div> );
+};
+
+const AppointmentDetailScreen = ({ user, counselor, setScreen }) => {
+    const [date, setDate] = useState('');
+    const [time, setTime] = useState('');
+
+    const handleBooking = () => {
+        if (!date || !time) { alert("Harap pilih tanggal dan waktu."); return; }
+        const appointments = getLocalStorage('appointments', []);
+        const newAppointment = {
+            id: `apt_${Date.now()}`,
+            student_uid: user.uid,
+            student_name: user.name,
+            counselor_uid: counselor.uid,
+            counselor_name: counselor.name,
+            date,
+            time,
+            status: 'pending',
+        };
+        setLocalStorage('appointments', [...appointments, newAppointment]);
+        setScreen('AppointmentSuccess');
+    };
+    
+    return ( <div className="container"><button onClick={() => setScreen('SiswaAppointments')} className="backButton"><ArrowLeft size={24}/><h1 className="headerTitle">Buat Janji Temu</h1></button><div className="scrollable-content"><div className="card" style={{alignItems: 'center', textAlign: 'center'}}><img src={`https://placehold.co/100x100/E0F7FA/0288D1?text=${counselor.name.charAt(0)}`} className="profileImage" /><h2 className="cardTitle">{counselor.name}</h2><p className="cardContent">{counselor.specialization}</p></div><label className="inputLabel">Pilih Tanggal</label><input type="date" className="input" value={date} onChange={e => setDate(e.target.value)}/><label className="inputLabel">Pilih Waktu</label><input type="time" className="input" value={time} onChange={e => setTime(e.target.value)}/><button className="buttonPrimary" onClick={handleBooking}>Konfirmasi Janji Temu</button></div></div> );
+};
+
+const AppointmentSuccessScreen = ({ setScreen }) => ( <div className="container" style={{justifyContent: 'center', alignItems: 'center', textAlign: 'center'}}><CheckCircle color="#4CAF50" size={80} /><h1 className="title">Janji Temu Dibuat!</h1><p className="subtitle">Permintaan Anda telah dikirim. Guru BK akan melihatnya di jadwal mereka.</p><button className="buttonPrimary" onClick={() => setScreen('SiswaHome')}>Kembali ke Beranda</button></div> );
+
+const GuruScheduleScreen = ({ user, setScreen }) => {
+    const appointments = getLocalStorage('appointments', []).filter(a => a.counselor_uid === user.uid).sort((a, b) => new Date(a.date) - new Date(b.date));
+    return ( <div className="container"><button onClick={() => setScreen('GuruHome')} className="backButton"><ArrowLeft size={24}/><h1 className="headerTitle">Jadwal Anda</h1></button><div className="scrollable-content">{appointments.length > 0 ? appointments.map(app => (<div key={app.id} className="card"><h2 className="cardTitle">{app.date} - {app.time}</h2><p className="cardContent">Dengan: {app.student_name}</p><p className="cardContent">Status: {app.status}</p></div>)) : <p>Tidak ada janji temu.</p>}</div></div> );
+};
+
+const SiswaListScreen = ({ setScreen, setSelectedChatPartner }) => {
+    const students = getLocalStorage('users', []).filter(u => u.role === 'siswa');
+    return ( <div className="container"><button onClick={() => setScreen('GuruHome')} className="backButton"><ArrowLeft size={24}/><h1 className="headerTitle">Daftar Siswa</h1></button><div className="scrollable-content">{students.length > 0 ? students.map(siswa => (<button key={siswa.uid} className="card list-item" onClick={() => { setSelectedChatPartner(siswa); setScreen('ChatDetail'); }}><img src={`https://placehold.co/100x100/E0F7FA/0288D1?text=${siswa.name.charAt(0)}`} className="profileImageSmall" /><div className="list-item-content"><h2 className="cardTitle">{siswa.name}</h2><p className="cardContent">{siswa.class}</p></div></button>)) : <p>Belum ada siswa yang masuk.</p>}</div></div> );
+};
+
+const ChatListScreen = ({ user, setScreen, setSelectedChatPartner }) => {
+    const allUsers = getLocalStorage('users', []);
+    const partners = user.role === 'siswa' 
+        ? allUsers.filter(u => u.role === 'guru')
+        : allUsers.filter(u => u.role === 'siswa');
+
+    return ( <div className="container"><h1 className="headerTitle">Pesan</h1><div className="scrollable-content">{partners.map(partner => (<button key={partner.uid} className="card list-item" onClick={() => { setSelectedChatPartner(partner); setScreen('ChatDetail'); }}><img src={`https://placehold.co/100x100/E0F7FA/0288D1?text=${partner.name.charAt(0)}`} className="profileImageSmall" /><div className="list-item-content"><h2 className="cardTitle">{partner.name}</h2><p className="cardContent">Klik untuk memulai percakapan...</p></div></button>))}</div></div> );
+};
+
+const ChatDetailScreen = ({ user, partner, setScreen }) => {
+    const chatId = user.uid > partner.uid ? `${user.uid}_${partner.uid}` : `${partner.uid}_${user.uid}`;
+    const [messages, setMessages] = useState(getLocalStorage(`chat_${chatId}`, []));
+    const [newMessage, setNewMessage] = useState('');
+    const chatEndRef = useRef(null);
+
+    useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: "smooth" }) }, [messages]);
+
+    const handleSend = () => {
+        if (newMessage.trim()) {
+            const newMsg = {
+                text: newMessage,
+                sender_uid: user.uid,
+                timestamp: new Date().toISOString()
+            };
+            const updatedMessages = [...messages, newMsg];
+            setMessages(updatedMessages);
+            setLocalStorage(`chat_${chatId}`, updatedMessages);
+            setNewMessage('');
+        }
+    };
+    
+    return ( <div className="container" style={{paddingBottom: 0}}><button onClick={() => setScreen('ChatList')} className="backButton"><ArrowLeft size={24}/><h1 className="headerTitle">{partner.name}</h1></button><div className="scrollable-content chat-area">{messages.map((msg, index) => (<div key={index} className={`chat-bubble ${msg.sender_uid === user.uid ? 'sent' : 'received'}`}>{msg.text}</div>))} <div ref={chatEndRef} /></div><div className="chat-input-area"><input className="input" placeholder="Ketik pesan..." value={newMessage} onChange={(e) => setNewMessage(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleSend()} /><button className="send-button" onClick={handleSend}><Send color="white" size={20}/></button></div></div> );
+};
+
+const ProfileScreen = ({ user, onLogout }) => ( <div className="container"><h1 className="headerTitle">Profil</h1><div className="scrollable-content" style={{textAlign:'center'}}><img src={`https://placehold.co/150x150/E0F7FA/0288D1?text=${user.name.charAt(0)}`} className="profileImage" /><h2 className="cardTitle" style={{fontSize:22, marginTop:10}}>{user.name}</h2>{user.role === 'siswa' && user.class && <p className="cardContent">Siswa Kelas {user.class}</p>}{user.role === 'guru' && user.specialization && <p className="cardContent">{user.specialization}</p>}<button className="buttonPrimary" style={{backgroundColor:'#D32F2F', marginTop: 30}} onClick={onLogout}>Keluar</button></div></div> );
+
+const BottomNavBar = ({ activeScreen, setScreen, userRole }) => {
+    const navItems = userRole === 'siswa' 
+      ? [ { name: 'SiswaHome', label: 'Beranda', icon: Home }, { name: 'SiswaAppointments', label: 'Janji Temu', icon: Calendar }, { name: 'ChatList', label: 'Pesan', icon: MessageSquare }, { name: 'Profile', label: 'Profil', icon: User } ]
+      : [ { name: 'GuruHome', label: 'Beranda', icon: Home }, { name: 'GuruSchedule', label: 'Jadwal', icon: Calendar }, { name: 'ChatList', label: 'Pesan', icon: MessageSquare }, { name: 'SiswaList', label: 'Siswa', icon: Users }, { name: 'Profile', label: 'Profil', icon: User } ];
+    return ( <nav className="navBar">{navItems.map(item => (<button key={item.name} className="navItem" onClick={() => setScreen(item.name)}><item.icon color={activeScreen === item.name ? '#0288D1' : '#9E9E9E'} size={26}/><span className={`navText ${activeScreen === item.name ? 'navTextActive' : ''}`}>{item.label}</span></button>))}</nav> );
+};
+
+const App = () => {
+    const [currentUser, setCurrentUser] = useState(JSON.parse(sessionStorage.getItem('currentUser')) || null);
+    const [screen, setScreen] = useState('');
+    const [selectedCounselor, setSelectedCounselor] = useState(null);
+    const [selectedChatPartner, setSelectedChatPartner] = useState(null);
+
+    useEffect(() => {
+        if (currentUser) {
+            setScreen(currentUser.role === 'siswa' ? 'SiswaHome' : 'GuruHome');
+        }
+    }, [currentUser]);
+    
+    const handleEnter = ({ role, name, className, specialization }) => {
+        const users = getLocalStorage('users', []);
+        let userToLogin;
+
+        if (role === 'guru') {
+            userToLogin = users.find(u => u.name.toLowerCase() === name.toLowerCase() && u.role === 'guru');
+            if (!userToLogin) {
+                userToLogin = {
+                    uid: `guru_${Date.now()}`, role, name, specialization, hasCompletedBiodata: true
+                };
+                setLocalStorage('users', [...users, userToLogin]);
+            }
+        } else {
+            userToLogin = {
+                uid: `siswa_${Date.now()}`, role, name, class: className, hasCompletedBiodata: true
+            };
+            setLocalStorage('users', [...users, userToLogin]);
+        }
+        
+        setCurrentUser(userToLogin);
+        sessionStorage.setItem('currentUser', JSON.stringify(userToLogin));
+    };
+
+    const handleLogout = () => {
+        sessionStorage.removeItem('currentUser');
+        setCurrentUser(null);
+        setScreen('');
+    };
+    
+    const renderContent = () => {
+        if (!currentUser) return <EntryScreen onEnter={handleEnter} />;
+        switch(screen) {
+            case 'SiswaHome': return <SiswaHomeScreen user={currentUser} setScreen={setScreen} />;
+            case 'SiswaAppointments': return <SiswaAppointmentsScreen setScreen={setScreen} setSelectedCounselor={setSelectedCounselor}/>;
+            case 'AppointmentDetail': return <AppointmentDetailScreen user={currentUser} counselor={selectedCounselor} setScreen={setScreen} />;
+            case 'AppointmentSuccess': return <AppointmentSuccessScreen setScreen={setScreen} />;
+            case 'GuruHome': return <GuruHomeScreen user={currentUser} setScreen={setScreen} />;
+            case 'GuruSchedule': return <GuruScheduleScreen user={currentUser} setScreen={setScreen} />;
+            case 'SiswaList': return <SiswaListScreen user={currentUser} setScreen={setScreen} setSelectedChatPartner={setSelectedChatPartner} />;
+            case 'ChatList': return <ChatListScreen user={currentUser} setScreen={setScreen} setSelectedChatPartner={setSelectedChatPartner} />;
+            case 'ChatDetail': return <ChatDetailScreen user={currentUser} partner={selectedChatPartner} setScreen={setScreen} />;
+            case 'Profile': return <ProfileScreen user={currentUser} onLogout={handleLogout}/>;
+            default: return currentUser.role === 'siswa' ? <SiswaHomeScreen user={currentUser} setScreen={setScreen} /> : <GuruHomeScreen user={currentUser} setScreen={setScreen} />;
+        }
+    };
+    
+    return ( <div className="app-shell"><style>{STYLES}</style><div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>{renderContent()}</div>{currentUser && <BottomNavBar activeScreen={screen} setScreen={setScreen} userRole={currentUser.role} />}</div> );
+};
+
+const STYLES = `
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, .app-shell { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+    body { background-color: #f0f4f8; }
+    .app-shell { width: 100%; height: 100vh; max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; position: relative; background-color: #F4F8FA; border-left: 1px solid #e0e0e0; border-right: 1px solid #e0e0e0; }
+    .container { flex: 1; padding: 20px; background-color: #F4F8FA; display: flex; flex-direction: column; overflow: hidden; }
+    .containerFull { flex: 1; padding: 20px; background-color: #E0F7FA; display: flex; overflow-y: auto; }
+    .scrollable-content { flex: 1; overflow-y: auto; padding-bottom: 20px; }
+    button { border: none; background: none; cursor: pointer; text-align: left; font-size: inherit; font-family: inherit; }
+    .input { width: 100%; height: 50px; border: 1px solid #CFD8DC; border-radius: 10px; padding: 0 15px; margin-bottom: 15px; background-color: #ECEFF1; font-size: 16px; flex: 1; }
+    .buttonPrimary { width: 100%; background-color: #0288D1; padding: 15px; border-radius: 10px; text-align: center; color: #FFFFFF; font-size: 16px; font-weight: bold; cursor: pointer; }
+    .buttonSecondary { background-color: #E0F7FA; padding: 8px 15px; border-radius: 20px; border: 1px solid #0288D1; color: #0288D1; font-weight: bold; cursor: pointer; }
+    .errorText { color: #D32F2F; text-align: center; margin-bottom: 15px; font-size: 14px; }
+    .inputLabel { font-size: 14px; color: #333; margin-bottom: 8px; font-weight: 500; display: block; }
+    .loginBox { width: 100%; background-color: #FFFFFF; padding: 25px; border-radius: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin: auto; }
+    .title { font-size: 28px; font-weight: bold; color: #01579B; text-align: center; }
+    .subtitle { font-size: 16px; color: #455A64; text-align: center; margin-bottom: 25px; }
+    .role-selector { display: flex; margin-bottom: 20px; background-color: #ECEFF1; border-radius: 10px; padding: 5px; }
+    .role-button { flex: 1; padding: 10px; border-radius: 8px; text-align: center; font-weight: 500; color: #455A64; }
+    .role-button.active { background-color: #FFFFFF; color: #0288D1; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .headerTitle { font-size: 24px; font-weight: bold; color: #333; margin-bottom: 20px; padding: 0 5px; }
+    .welcomeText { font-size: 22px; color: #333; margin-bottom: 20px; }
+    .welcomeText span { font-weight: bold; }
+    .card { background-color: #FFFFFF; padding: 20px; border-radius: 15px; margin-bottom: 15px; box-shadow: 0 1px 5px rgba(0,0,0,0.05); width: 100%; }
+    .cardTitle { font-size: 16px; font-weight: bold; color: #333; margin: 0; padding: 0; }
+    .cardContent { font-size: 14px; color: #666; margin-top: 5px; line-height: 1.4; }
+    .sectionTitle { font-size: 20px; font-weight: 600; color: #333; margin: 15px 0; }
+    .backButton { display: flex; align-items: center; margin-bottom: 20px; font-size: 20px; font-weight: bold; color: #333;}
+    .quickAccessGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .quickAccessCard { background-color: #FFFFFF; border-radius: 15px; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .quickAccessText { margin-top: 10px; font-weight: 500; color: #333; text-align: center; }
+    .profileImage { width: 120px; height: 120px; border-radius: 60px; object-fit: cover; margin-bottom: 10px; }
+    .profileImageSmall { width: 50px; height: 50px; border-radius: 25px; object-fit: cover; }
+    .navBar { height: 70px; display: flex; background-color: #FFFFFF; border-top: 1px solid #E0E0E0; justify-content: space-around; align-items: center; flex-shrink: 0; }
+    .navItem { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .navText { font-size: 10px; color: #9E9E9E; }
+    .navTextActive { color: #0288D1; }
+    .chatTimestamp { font-size: 12px; color: #999; }
+    .chat-area { padding-bottom: 80px; }
+    .chat-bubble { max-width: 75%; padding: 10px 15px; border-radius: 20px; margin-bottom: 10px; line-height: 1.4; }
+    .chat-bubble.sent { background-color: #0288D1; color: white; margin-left: auto; border-bottom-right-radius: 5px; }
+    .chat-bubble.received { background-color: #FFFFFF; color: #333; margin-right: auto; border-bottom-left-radius: 5px; }
+    .chat-input-area { position: absolute; bottom: 0; left: 0; right: 0; display: flex; align-items: center; padding: 10px; background-color: #F4F8FA; border-top: 1px solid #e0e0e0; }
+    .send-button { width: 45px; height: 45px; border-radius: 50%; background-color: #0288D1; display:flex; justify-content:center; align-items:center; margin-left: 10px; }
+    .list-item { display: flex; align-items: center; width: 100%;}
+    .list-item-content { flex: 1; margin-left: 16px; }
+    @media (min-width: 768px) {
+        .app-shell { max-width: 800px; height: 90vh; margin: 5vh auto; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); overflow: hidden; border: 1px solid #e0e0e0; }
+        .quickAccessGrid { grid-template-columns: repeat(4, 1fr); }
+        .headerTitle, .welcomeText { font-size: 28px; }
+    }
+`;
+
+
+export default App;
